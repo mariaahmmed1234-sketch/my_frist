@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>واجهة ترحيبية - إضافة / حذف صفحات</title>
+  <style>
+    :root{
+      --bg:#f5f7fb;
+      --card:#ffffff;
+      --accent:#1e3a8a; /* نيلي */
+      --accent-contrast:#ffffff;
+      --muted:#6b7280;
+      --danger:#dc2626;
+      --shadow: 0 6px 18px rgba(20,23,28,0.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: linear-gradient(180deg, #eef2ff 0%, var(--bg) 100%);
+      color:#0f172a;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      direction: rtl;
+    }
+
+    .container{
+      width:100%;
+      max-width:920px;
+      background:var(--card);
+      border-radius:14px;
+      padding:26px;
+      box-shadow:var(--shadow);
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:18px;
+    }
+
+    .welcome{
+      display:flex;
+      flex-direction:column;
+    }
+    .welcome h1{
+      margin:0;
+      font-size:22px;
+      letter-spacing:0.2px;
+    }
+    .welcome p{
+      margin:4px 0 0 0;
+      color:var(--muted);
+      font-size:14px;
+    }
+
+    .controls{
+      display:flex;
+      gap:10px;
+    }
+    button{
+      border:0;
+      padding:10px 14px;
+      border-radius:10px;
+      font-size:14px;
+      cursor:pointer;
+      box-shadow: 0 2px 6px rgba(16,24,40,0.04);
+      transition:transform .12s ease, box-shadow .12s;
+    }
+    button:active{ transform:translateY(1px); }
+
+    .btn-add{
+      background:var(--accent);
+      color:var(--accent-contrast);
+    }
+    .btn-delete{
+      background:transparent;
+      border:1px solid rgba(220,38,38,0.12);
+      color:var(--danger);
+    }
+
+    /* قائمة الصفحات */
+    .pages{
+      display:grid;
+      grid-template-columns: repeat(auto-fill,minmax(220px,1fr));
+      gap:12px;
+      margin-top:14px;
+    }
+
+    .page-card{
+      background: linear-gradient(180deg,#fff 0%, #fbfdff 100%);
+      border-radius:12px;
+      padding:12px;
+      min-height:72px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      cursor:pointer;
+      border:1px solid rgba(15,23,42,0.04);
+      transition:transform .12s, box-shadow .12s, border-color .12s;
+    }
+    .page-card:hover{ transform:translateY(-4px); box-shadow: 0 8px 22px rgba(16,24,40,0.06); }
+    .page-card.selected{
+      border:2px solid var(--accent);
+      box-shadow: 0 10px 30px rgba(14,42,102,0.08);
+      transform:translateY(-6px);
+    }
+
+    .page-title{ font-weight:600; font-size:15px; }
+    .page-meta{ color:var(--muted); font-size:13px; }
+
+    .empty{
+      margin-top:18px;
+      color:var(--muted);
+      text-align:center;
+      padding:26px 12px;
+      border-radius:10px;
+      background:linear-gradient(180deg, rgba(14,42,102,0.03), transparent);
+    }
+
+    /* footer small instructions */
+    .help{ margin-top:12px; color:var(--muted); font-size:13px; }
+
+    /* modal simple */
+    .modal-backdrop{
+      position:fixed;
+      inset:0;
+      display:none;
+      align-items:center;
+      justify-content:center;
+      background:rgba(10,12,20,0.36);
+      z-index:40;
+    }
+    .modal{ background:var(--card); padding:20px; border-radius:12px; width:96%; max-width:420px; box-shadow:0 12px 40px rgba(2,6,23,0.45); }
+    .modal h3{ margin:0 0 8px 0; }
+    .modal .row{ display:flex; gap:10px; margin-top:12px; }
+    .input{ flex:1; padding:10px 12px; border-radius:8px; border:1px solid rgba(15,23,42,0.06); font-size:14px; }
+    .muted-small{ color:var(--muted); font-size:13px; margin-top:8px; }
+
+    @media (max-width:520px){
+      header{ flex-direction:column; align-items:flex-start; gap:10px; }
+      .controls{ width:100%; justify-content:space-between; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="main" aria-labelledby="welcomeTitle">
+    <header>
+      <div class="welcome">
+        <h1 id="welcomeTitle">مرحبًا بك في لوحة الصفحات</h1>
+        <p>أنشئ واحذف صفحات بسرعة — اختر صفحة بالضغط عليها ثم اضغط حذف.</p>
+      </div>
+
+      <div class="controls" role="toolbar" aria-label="أدوات التحكم">
+        <button class="btn-add" id="addBtn" title="إضافة صفحة جديدة" aria-haspopup="dialog">➕ إضافة صفحة جديدة</button>
+        <button class="btn-delete" id="deleteBtn" title="حذف الصفحة المحددة">🗑️ حذف</button>
+      </div>
+    </header>
+
+    <section id="pagesContainer" aria-live="polite">
+      <div class="empty" id="emptyState">لا توجد صفحات حتى الآن — اضغط "إضافة صفحة جديدة" لبدء الإنشاء.</div>
+      <div class="pages" id="pagesGrid" hidden></div>
+    </section>
+
+    <div class="help">ملاحظة: اضغط على بطاقة الصفحة لتحديدها (ستظهر حافة زرقاء). زر الحذف يحذف الصفحة المحددة بعد تأكيد.</div>
+  </div>
+
+  <!-- Modal for adding a page -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal" role="document" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">إضافة صفحة جديدة</h3>
+      <p class="muted-small">أدخل اسم الصفحة التي تريد إضافتها.</p>
+      <div class="row">
+        <input id="pageNameInput" class="input" type="text" placeholder="مثال: صفحة من نحن" aria-label="اسم الصفحة">
+        <button id="confirmAdd" class="btn-add">حفظ</button>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end;">
+        <button id="cancelAdd" class="btn-delete" style="border:1px solid rgba(15,23,42,0.06); background:transparent; color:var(--muted);">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // بيانات الصفحات المحفوظة مؤقتًا في الذاكرة (يمكن لاحقًا ربطها بخادم)
+  const pages = [];
+  let selectedIndex = -1;
+
+  const pagesGrid = document.getElementById('pagesGrid');
+  const emptyState = document.getElementById('emptyState');
+  const addBtn = document.getElementById('addBtn');
+  const deleteBtn = document.getElementById('deleteBtn');
+
+  const modal = document.getElementById('modalBackdrop');
+  const pageNameInput = document.getElementById('pageNameInput');
+  const confirmAdd = document.getElementById('confirmAdd');
+  const cancelAdd = document.getElementById('cancelAdd');
+
+  function renderPages(){
+    // تفريغ الشبكة
+    pagesGrid.innerHTML = '';
+    if(pages.length === 0){
+      pagesGrid.hidden = true;
+      emptyState.style.display = 'block';
+      selectedIndex = -1;
+      return;
+    }
+    pagesGrid.hidden = false;
+    emptyState.style.display = 'none';
+
+    pages.forEach((p, i) => {
+      const card = document.createElement('div');
+      card.className = 'page-card' + (i === selectedIndex ? ' selected' : '');
+      card.setAttribute('role','button');
+      card.setAttribute('tabindex','0');
+      card.setAttribute('aria-pressed', i === selectedIndex ? 'true' : 'false');
+
+      const left = document.createElement('div');
+      left.style.display='flex';
+      left.style.flexDirection='column';
+
+      const title = document.createElement('div');
+      title.className = 'page-title';
+      title.textContent = p.title;
+
+      const meta = document.createElement('div');
+      meta.className = 'page-meta';
+      meta.textContent = new Date(p.createdAt).toLocaleString('ar-EG');
+
+      left.appendChild(title);
+      left.appendChild(meta);
+
+      const badge = document.createElement('div');
+      badge.className = 'page-meta';
+      badge.textContent = '#' + (i+1);
+
+      card.appendChild(left);
+      card.appendChild(badge);
+
+      // اختيار الصفحة بالنقر أو بواسطة لوحة المفاتيح
+      card.addEventListener('click', () => {
+        selectedIndex = i === selectedIndex ? -1 : i; // النقر مجددًا يلغي الاختيار
+        renderPages();
+      });
+      card.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          selectedIndex = i === selectedIndex ? -1 : i;
+          renderPages();
+        }
+      });
+
+      pagesGrid.appendChild(card);
+    });
+  }
+
+  // فتح مودال الإضافة
+  addBtn.addEventListener('click', () => {
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden','false');
+    pageNameInput.value = '';
+    pageNameInput.focus();
+  });
+
+  // تأكيد الإضافة
+  confirmAdd.addEventListener('click', () => {
+    const name = pageNameInput.value.trim();
+    if(!name){
+      alert('الرجاء إدخال اسم صفحة صالح.');
+      pageNameInput.focus();
+      return;
+    }
+    pages.push({ title: name, createdAt: Date.now() });
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden','true');
+    selectedIndex = pages.length - 1; // نحدد الصفحة التي أنشأناها حديثًا
+    renderPages();
+  });
+
+  // إلغاء المودال
+  cancelAdd.addEventListener('click', closeModal);
+  // إغلاق عند النقر خارج المودال
+  modal.addEventListener('click', (e) => {
+    if(e.target === modal) closeModal();
+  });
+  function closeModal(){
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden','true');
+  }
+
+  // حذف الصفحة المحددة مع تأكيد
+  deleteBtn.addEventListener('click', () => {
+    if(selectedIndex === -1){
+      alert('لم تقم بتحديد أية صفحة للحذف. اختر صفحة من القائمة أولاً.');
+      return;
+    }
+    const title = pages[selectedIndex].title;
+    const ok = confirm(`هل أنت متأكد أنك تريد حذف الصفحة "${title}"؟ هذا الإجراء لا يمكن التراجع عنه.`);
+    if(!ok) return;
+    pages.splice(selectedIndex, 1);
+    // ضبط المحدد بعد الحذف (اختر السابقة أو -1)
+    if(pages.length === 0) selectedIndex = -1;
+    else selectedIndex = Math.min(selectedIndex, pages.length - 1);
+    renderPages();
+  });
+
+  // دعم مفتاح الحذف من الكيبورد لحذف الصفحة المحددة
+  document.addEventListener('keydown', (e) => {
+    if(e.key === 'Delete' || (e.key === 'Backspace' && (e.ctrlKey || e.metaKey))){
+      // Ctrl+Backspace أو Delete
+      if(selectedIndex !== -1){
+        const ok = confirm('حذف الصفحة المحددة؟');
+        if(ok){
+          pages.splice(selectedIndex,1);
+          selectedIndex = pages.length ? Math.min(selectedIndex, pages.length-1) : -1;
+          renderPages();
+        }
+      }
+    }
+    // Escape لإغلاق المودال
+    if(e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+  });
+
+  // ريندر أولي
+  renderPages();
+</script>
+</body>
+</html>
